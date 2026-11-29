@@ -110,3 +110,52 @@ java -cp "bin;lib/*" com.sentinel.test.ModelAnalyticsTest
 
 1. **Credential Management**: In compliance with enterprise access control standards, root administrator credentials are managed via directory policy or CLI key rotation. Plaintext passwords are never cached in memory or displayed in the UI.
 2. **Local Persistence**: Designed as a standalone desktop application using embedded SQLite WAL mode. For multi-datacenter deployments, the DAO layer is architected to interface with cloud-managed relational databases (PostgreSQL/Cloud SQL).
+
+
+   ## Team Members
+
+
+### Krishnna Mudgal
+**Team Leader – Machine Learning & Data Processing | Research & Documentation Lead**
+
+**Responsibilities:**
+- Dataset preparation and preprocessing
+- Feature engineering and ML model development
+- Model evaluation and fraud prediction
+- Cybersecurity and fraud detection research
+- Research on fraud detection techniques
+- Project requirements documentation
+- Test-case preparation
+- Technical documentation and final report
+- Presentation preparation
+
+
+### Piyush Mishra
+**Database, Backend & System Integration**
+
+Responsibilities:
+- Database architecture
+- ER/schema design
+- Models/entities
+- JDBC connectivity
+- Database queries
+- Repository/data-access layer
+- Indexing
+- Data integrity
+- Database testing
+- Backend integration
+
+
+### Shashank Chaturvedi
+**Frontend & UI/UX**
+
+Responsibilities:
+- User interface
+- Dashboard
+- Transaction input forms
+- Result visualization
+- Frontend styling
+- UI/UX design
+
+### Rohit Ranjan
+
