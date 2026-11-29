@@ -1,0 +1,243 @@
+# SENTINEL AI ML — Sentinel-Native Feature Schema Specification
+# Version: 2.0.0
+# Description: Machine-readable feature schema for native tabular fraud detection and anomaly models.
+# Governing Document: docs/SENTINEL_NATIVE_FEATURE_CONTRACT.md
+
+schema_version: "2.0.0"
+schema_name: "sentinel_native_features"
+input_shape: [1, 9]
+tensor_dtype: "float32"
+
+features:
+  - name: "amount"
+    index: 0
+    dtype: "float32"
+    units: "currency_units"
+    category: "transaction_time"
+    valid_range:
+      min: 0.01
+      max: 1000000.0
+      min_inclusive: true
+      max_inclusive: true
+    source_fields:
+      - entity: "Transaction"
+        field: "amount"
+        type: "double"
+    calculation: "Direct observation of monetary value"
+    minimum_history_required: 0
+    missing_value_behavior:
+      strategy: "reject"
+      rationale: "Transactions with non-positive or null amount violate core banking invariants"
+
+  - name: "amount_zscore"
+    index: 1
+    dtype: "float32"
+    units: "standard_deviations"
+    category: "profile_baseline"
+    valid_range:
+      min: -5.0
+      max: 50.0
+      min_inclusive: true
+      max_inclusive: true
+    source_fields:
+      - entity: "Transaction"
+        field: "amount"
+        type: "double"
+      - entity: "UserProfile"
+        field: "historicalAverageAmount"
+        type: "double"
+      - entity: "UserProfile"
+        field: "standardDeviation"
+        type: "double"
+      - entity: "UserProfile"
+        field: "transactionCount"
+        type: "int"
+    calculation: "(amount - historicalAverageAmount) / max(10.0, standardDeviation)"
+    minimum_history_required: 1
+    missing_value_behavior:
+      strategy: "default"
+      default_value: 0.0
+      rationale: "Unseasoned accounts with transactionCount == 0 or missing profile have zero statistical deviation"
+
+  - name: "tx_velocity_60s"
+    index: 2
+    dtype: "float32"
+    units: "transaction_count"
+    category: "session_rolling"
+    valid_range:
+      min: 1.0
+      max: 1000.0
+      min_inclusive: true
+      max_inclusive: true
+    source_fields:
+      - entity: "Transaction"
+        field: "userId"
+        type: "String"
+      - entity: "Transaction"
+        field: "timestamp"
+        type: "long"
+    calculation: "Count of settled/attempted transactions by same userId in window [T_tx - 60000ms, T_tx]"
+    minimum_history_required: 0
+    missing_value_behavior:
+      strategy: "default"
+      default_value: 1.0
+      rationale: "If rolling window is empty or uninitialized, current transaction is the sole event in window"
+
+  - name: "is_vpn_tor"
+    index: 3
+    dtype: "float32"
+    units: "binary_flag"
+    category: "transaction_time"
+    valid_range:
+      allowed_values: [0.0, 1.0]
+    source_fields:
+      - entity: "Transaction"
+        field: "vpnOrTor"
+        type: "boolean"
+    calculation: "1.0 if vpnOrTor is true, else 0.0"
+    minimum_history_required: 0
+    missing_value_behavior:
+      strategy: "default"
+      default_value: 0.0
+      rationale: "Default assumption is clean non-anonymized residential/corporate connection"
+
+  - name: "device_trust_match"
+    index: 4
+    dtype: "float32"
+    units: "discrete_code"
+    category: "profile_baseline"
+    valid_range:
+      allowed_values: [-1.0, 0.0, 1.0]
+    source_fields:
+      - entity: "Transaction"
+        field: "deviceHash"
+        type: "String"
+      - entity: "UserProfile"
+        field: "trustedDeviceHash"
+        type: "String"
+    calculation: >
+      If trustedDeviceHash is present and equals deviceHash -> 1.0 (Trusted);
+      If trustedDeviceHash is present but differs -> 0.0 (Unrecognized new device);
+      If trustedDeviceHash is null/empty or deviceHash is DEV_UNASSIGNED -> -1.0 (Unseasoned profile)
+    minimum_history_required: 1
+    missing_value_behavior:
+      strategy: "default"
+      default_value: -1.0
+      rationale: "Cold-start or unassigned hardware maps to explicit unseasoned category"
+
+  - name: "impossible_travel_flag"
+    index: 5
+    dtype: "float32"
+    units: "binary_flag"
+    category: "profile_baseline"
+    valid_range:
+      allowed_values: [0.0, 1.0]
+    source_fields:
+      - entity: "Transaction"
+        field: "location"
+        type: "String"
+      - entity: "Transaction"
+        field: "timestamp"
+        type: "long"
+      - entity: "UserProfile"
+        field: "lastSeenLocation"
+        type: "String"
+      - entity: "UserProfile"
+        field: "lastSeenTimestamp"
+        type: "long"
+    calculation: >
+      Delta minutes = (timestamp - lastSeenTimestamp) / 60000;
+      If lastSeenLocation is present, location != lastSeenLocation, and Delta minutes < 30 -> 1.0;
+      Else -> 0.0
+    minimum_history_required: 1
+    missing_value_behavior:
+      strategy: "default"
+      default_value: 0.0
+      rationale: "First-time transactions or identical locations have zero physical velocity anomaly"
+
+  - name: "card_network_code"
+    index: 6
+    dtype: "float32"
+    units: "discrete_code"
+    category: "transaction_time"
+    valid_range:
+      allowed_values: [0.0, 1.0, 2.0, 3.0, 4.0]
+      code_mapping:
+        0.0: "Other / Unknown"
+        1.0: "Visa"
+        2.0: "Mastercard"
+        3.0: "American Express"
+        4.0: "Discover"
+    source_fields:
+      - entity: "Transaction"
+        field: "cardMasked"
+        type: "String"
+    calculation: "Deterministic case-insensitive prefix matching on cardMasked string"
+    minimum_history_required: 0
+    missing_value_behavior:
+      strategy: "default"
+      default_value: 0.0
+      rationale: "Unparseable or unknown card formats map to 0.0"
+
+  - name: "utc_hour_of_day"
+    index: 7
+    dtype: "float32"
+    units: "hour_index"
+    category: "transaction_time"
+    valid_range:
+      min: 0.0
+      max: 23.0
+      min_inclusive: true
+      max_inclusive: true
+    source_fields:
+      - entity: "Transaction"
+        field: "timestamp"
+        type: "long"
+    calculation: "(timestamp_epoch_ms // (3600 * 1000)) % 24 in UTC"
+    minimum_history_required: 0
+    missing_value_behavior:
+      strategy: "reject"
+      rationale: "Epoch timestamp is mandatory for chronological integrity"
+    notes: >
+      UTC hour is used because the current Java schema does not capture IANA timezone IDs or UTC offsets.
+      Attempting to parse timezone from freeform location strings creates unprovable assumptions.
+      If local hour is desired in future revisions, the host schema must capture an explicit UTC offset.
+
+  - name: "utc_day_of_week"
+    index: 8
+    dtype: "float32"
+    units: "day_index"
+    category: "transaction_time"
+    valid_range:
+      min: 1.0
+      max: 7.0
+      min_inclusive: true
+      max_inclusive: true
+      code_mapping:
+        1.0: "Monday"
+        2.0: "Tuesday"
+        3.0: "Wednesday"
+        4.0: "Thursday"
+        5.0: "Friday"
+        6.0: "Saturday"
+        7.0: "Sunday"
+    source_fields:
+      - entity: "Transaction"
+        field: "timestamp"
+        type: "long"
+    calculation: "ISO-8601 day-of-week index extracted from UTC instant"
+    minimum_history_required: 0
+    missing_value_behavior:
+      strategy: "reject"
+      rationale: "Epoch timestamp is mandatory for chronological integrity"
+
+tensor_order:
+  - "amount"
+  - "amount_zscore"
+  - "tx_velocity_60s"
+  - "is_vpn_tor"
+  - "device_trust_match"
+  - "impossible_travel_flag"
+  - "card_network_code"
+  - "utc_hour_of_day"
+  - "utc_day_of_week"

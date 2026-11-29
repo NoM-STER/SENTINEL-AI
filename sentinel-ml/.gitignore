@@ -1,0 +1,39 @@
+# Environments
+.venv/
+env/
+venv/
+ENV/
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Data & Datasets (Strictly never commit raw/processed datasets)
+data/*
+!data/.gitkeep
+!data/README.md
+*.csv
+*.parquet
+*.feather
+*.zip
+*.tar.gz
+
+# Generated Model Artifacts (Track metadata and schemas, exclude bulky binaries)
+artifacts/*
+!artifacts/.gitkeep
+!artifacts/README.md
+*.onnx
+*.pkl
+*.joblib
+*.ubj
+*.model
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

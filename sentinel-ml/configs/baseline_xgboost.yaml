@@ -1,0 +1,39 @@
+# SENTINEL AI ML — Baseline XGBoost Training Configuration (v1.0.0)
+version: "1.0.0"
+model_name: "sentinel_xgboost_fraud_detector"
+
+data:
+  raw_dir: "data"
+  processed_dir: "data/processed"
+  target_column: "isFraud"
+  temporal_column: "TransactionDT"
+  split:
+    train_ratio: 0.70
+    val_ratio: 0.15
+    test_ratio: 0.15
+
+features:
+  numerical_fill_strategy: "nan_native" # Tree algorithms natively branch on NaN
+  categorical_encoding: "target_or_ordinal"
+  drop_high_null_threshold: 0.90 # Drop features with >90% missing if redundant
+
+training:
+  algorithm: "xgboost"
+  device: "cuda" # Switch to "cpu" if running without NVIDIA GPU
+  tree_method: "hist"
+  params:
+    max_depth: 6
+    learning_rate: 0.05
+    n_estimators: 1000
+    early_stopping_rounds: 50
+    subsample: 0.8
+    colsample_bytree: 0.8
+    scale_pos_weight: 1.0 # Or computed dynamic ratio neg/pos
+    eval_metric: ["aucpr", "auc"]
+  seed: 42
+
+evaluation:
+  target_metric: "aucpr"
+  operating_point_strategy: "fixed_fpr"
+  target_fpr: 0.01 # Max 1% False Positive Rate for operational step-up
+  calibration: "isotonic" # Options: "none", "platt", "isotonic"

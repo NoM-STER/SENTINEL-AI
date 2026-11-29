@@ -1,0 +1,79 @@
+# SENTINEL AI ML — Phase 10 Model Comparison & Experiment Configuration
+experiment_name: "sentinel_phase10_model_comparison"
+version: "1.0.0"
+random_seed: 42
+
+ieee_cis_supervised_benchmark:
+  data:
+    raw_dir: "data"
+    tx_file: "train_transaction.csv"
+    id_file: "train_identity.csv"
+    target_column: "isFraud"
+    temporal_column: "TransactionDT"
+    split:
+      train_ratio: 0.70
+      val_ratio: 0.15
+      test_ratio: 0.15
+
+  evaluation_budgets:
+    - 0.01  # 1% highest-risk transaction alert budget
+    - 0.02  # 2% alert budget
+    - 0.05  # 5% alert budget
+
+  models:
+    xgboost_baseline:
+      algorithm: "xgboost"
+      tree_method: "hist"
+      device: "cuda"
+      n_estimators: 1000
+      learning_rate: 0.05
+      max_depth: 6
+      subsample: 0.8
+      colsample_bytree: 0.8
+      early_stopping_rounds: 50
+      scale_pos_weight: 1.0
+
+    logistic_regression:
+      algorithm: "logistic_regression"
+      imputer_strategy: "median"
+      scaler: "standard"
+      c_penalty: 0.1
+      solver: "lbfgs"
+      max_iter: 500
+      class_weight: "balanced"
+
+    lightgbm:
+      algorithm: "lightgbm"
+      objective: "binary"
+      learning_rate: 0.05
+      num_leaves: 63
+      n_estimators: 1000
+      subsample: 0.8
+      colsample_bytree: 0.8
+      early_stopping_rounds: 50
+      random_state: 42
+      n_jobs: -1
+
+native_anomaly_benchmark:
+  data:
+    source: "sqlite"
+    db_path: "ai-fraud-detection-java/sentinel_fraud.db"
+    table: "transactions"
+    features_count: 9
+    split:
+      train_ratio: 0.70
+      val_ratio: 0.15
+      test_ratio: 0.15
+
+  models:
+    robust_statistical:
+      algorithm: "RobustStatisticalAnomalyDetector"
+      mad_multiplier: 1.4826
+      continuous_indices: [0, 1, 2, 7, 8]
+      discrete_indices: [3, 4, 5, 6]
+
+    isolation_forest:
+      algorithm: "IsolationForest"
+      n_estimators: 100
+      contamination: 0.01
+      random_state: 42
